@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Party Game Board - Play & Reveal Focus</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: #0d0d11;
+      color: #ffffff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 15px;
+      transition: background 0.4s ease;
+      user-select: none;
+    }
+
+    #role-selection {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      margin-top: 20vh;
+      max-width: 400px;
+      width: 100%;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.2s, background-color 0.2s;
+    }
+
+    .btn:hover { transform: scale(1.03); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-main { background-color: #4CAF50; color: white; }
+    .btn-player { background-color: #2196F3; color: white; }
+    .btn-action { background-color: #ff9800; color: black; }
+    .btn-add { background-color: #2e7d32; color: white; padding: 6px 12px; font-size: 0.9rem; }
+    .btn-sub { background-color: #c62828; color: white; padding: 6px 12px; font-size: 0.9rem; }
+
+    .screen {
+      display: none;
+      width: 100%;
+      max-width: 1200px;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    #setup-panel {
+      background-color: #1e1e1e;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      text-align: center;
+      border: 1px solid #333;
+      width: 100%;
+      max-width: 600px;
+    }
+
+    #setup-panel select, #setup-panel input, .player-color-select {
+      padding: 8px 12px;
+      font-size: 0.95rem;
+      margin: 5px;
+      border-radius: 6px;
+      border: 1px solid #444;
+      background: #2a2a2a;
+      color: #fff;
+    }
+
+    .player-setup-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      background: #25252b;
+      padding: 8px 12px;
+      border-radius: 8px;
+    }
+
+    .color-preview {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      display: inline-block;
+    }
+
+    #game-controls {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      background: rgba(20, 20, 25, 0.85);
+      backdrop-filter: blur(8px);
+      padding: 12px 20px;
+      border-radius: 12px;
+      margin-bottom: 15px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      width: 100%;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+
+    .player-turn-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: bold;
+      font-size: 1.1rem;
+    }
+
+    /* ИГРОКОВОЕ ПОЛЕ */
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      grid-template-rows: repeat(9, 1fr);
+      gap: 6px;
+      width: 100%;
+      max-width: 1100px;
+      aspect-ratio: 1408 / 768; 
+      margin-bottom: 20px;
+      padding: 12px;
+      border-radius: 16px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.9);
+
+      background-image: url('img/map_one.jpg');
+      background-size: 100% 100%;
+      background-position: center;
+      border: 3px solid rgba(255, 215, 0, 0.3);
+    }
+
+    .cell {
+      background-color: rgba(0, 0, 0, 0.25);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+      transition: all 0.2s ease-in-out;
+    }
+
+    .cell.zone-green  { background-color: rgba(46, 125, 50, 0.65) !important;  border-color: #81c784 !important; }
+    .cell.zone-white  { background-color: rgba(220, 240, 255, 0.65) !important; border-color: #ffffff !important; }
+    .cell.zone-brown  { background-color: rgba(141, 110, 99, 0.75) !important;  border-color: #d7ccc8 !important; }
+    .cell.zone-gold   { background-color: rgba(255, 193, 7, 0.7) !important;   border-color: #ffe082 !important; }
+    .cell.zone-red    { background-color: rgba(211, 47, 47, 0.7) !important;   border-color: #ff8a80 !important; }
+    .cell.zone-blue   { background-color: rgba(2, 136, 209, 0.75) !important;  border-color: #80deea !important; box-shadow: 0 0 8px #0288d1; }
+    .cell.zone-gray   { background-color: rgba(100, 100, 105, 0.85) !important; border-color: #aaaaaa !important; box-shadow: 0 0 10px #888; }
+
+    #cell-62 { transform: translate(-30px, 20px); }
+    #cell-47 { transform: translate(-15px, -5px); }
+    #cell-56 { transform: translate(-8px, 8px); }
+    #cell-58 { transform: translate(0px, -12px); }
+    #cell-28 { transform: translate(0px, 15px); }
+
+    .cell.disabled-cell { visibility: hidden; pointer-events: none; }
+    .cell:not(.disabled-cell):hover { border: 2px solid #ffffff !important; transform: scale(1.2); z-index: 10; }
+
+    .cell-num {
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 0.85rem;
+      line-height: 1;
+      text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 6px #000;
+      pointer-events: none;
+    }
+
+    #cell-72 {
+      border: 3px solid #00d2ff !important;
+      background-color: rgba(0, 210, 255, 0.4) !important;
+      box-shadow: 0 0 12px #00d2ff;
+    }
+
+    #cell-72::before {
+      content: '⚓ СТАРТ';
+      position: absolute;
+      top: -14px;
+      font-size: 0.55rem;
+      font-weight: bold;
+      color: #00d2ff;
+      background: #000;
+      padding: 1px 4px;
+      border-radius: 4px;
+      border: 1px solid #00d2ff;
+    }
+
+    .cell.selectable {
+      border: 3px solid #00ff66 !important;
+      background-color: rgba(0, 255, 102, 0.5) !important;
+      box-shadow: 0 0 15px #00ff66;
+      animation: neon-pulse 0.8s infinite alternate;
+    }
+
+    @keyframes neon-pulse {
+      from { transform: scale(1.05); box-shadow: 0 0 8px #00ff66; }
+      to { transform: scale(1.25); box-shadow: 0 0 20px #00ff66; z-index: 20; }
+    }
+
+    .tokens-container { position: absolute; display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; align-items: center; }
+    .token { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #ffffff; box-shadow: 0 0 6px rgba(0,0,0,1); flex-shrink: 0; }
+
+    #players-status { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; width: 100%; }
+
+    .player-card {
+      background: rgba(25, 25, 30, 0.85);
+      backdrop-filter: blur(6px);
+      padding: 10px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-left: 4px solid transparent;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .player-info-row { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+    .energy-controls { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+
+    /* МОДАЛЬНОЕ ОКНО */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .modal-card {
+      background: #1e1e24;
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 450px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+      border: 2px solid #555;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .modal-title { font-size: 1.4rem; font-weight: bold; }
+    .modal-text { font-size: 1.1rem; line-height: 1.4; color: #ddd; }
+    .modal-actions { display: flex; justify-content: center; gap: 15px; margin-top: 10px; }
+
+    /* ЭКРАН ИГРОКА И КАРТЫ С ЗАТЕМНЕНИЕМ И СЛЕПЫМ ЗОНИРОВАНИЕМ */
+    #player-screen { 
+      max-width: 500px;
+      text-align: center;
+      gap: 15px;
+      width: 100%;
+      position: relative;
+    }
+
+    .player-color-picker-box {
+      background: rgba(20, 20, 28, 0.75);
+      backdrop-filter: blur(8px);
+      padding: 10px 15px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    .deck-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(24, 24, 32, 0.85);
+      backdrop-filter: blur(8px);
+      padding: 12px 18px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      width: 100%;
+    }
+
+    .hand { 
+      display: flex; 
+      flex-direction: column; 
+      gap: 14px; 
+      width: 100%;
+      position: relative;
+    }
+
+    .card { 
+      background: rgba(25, 25, 35, 0.95);
+      backdrop-filter: blur(6px);
+      border: 2px solid #444; 
+      border-radius: 12px; 
+      padding: 16px; 
+      display: flex; 
+      flex-direction: column; 
+      gap: 10px; 
+      text-align: left;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.5);
+      position: relative;
+      transition: all 0.3s ease;
+    }
+
+    .card.type-energy { border-color: #4CAF50; }
+    .card.type-attack { border-color: #f44336; }
+    .card.type-buff   { border-color: #2196F3; }
+    .card.type-task   { border-color: #9C27B0; }
+
+    .card-header { display: flex; justify-content: space-between; align-items: center; }
+    .card-title { font-weight: bold; font-size: 1.1rem; color: #fff; }
+    .card-badge { font-size: 0.75rem; padding: 3px 8px; border-radius: 12px; font-weight: bold; text-transform: uppercase; }
+
+    .card.type-energy .card-badge { background: rgba(76, 175, 80, 0.2); color: #81c784; }
+    .card.type-attack .card-badge { background: rgba(244, 67, 54, 0.2); color: #e57373; }
+    .card.type-buff .card-badge   { background: rgba(33, 150, 243, 0.2); color: #64b5f6; }
+    .card.type-task .card-badge   { background: rgba(156, 39, 176, 0.2); color: #ba68c8; }
+
+    .card-desc { font-size: 0.95rem; color: #bbb; line-height: 1.35; }
+    .card-footer { display: flex; gap: 8px; margin-top: 5px; }
+
+    /* ОВЕРЛЕЙ ЗАТЕМНЕНИЯ ЭКРАНА И ФОКУСА КАРТЫ */
+    #focus-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(10px);
+      z-index: 200;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .focused-card-modal {
+      background: #181820;
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%;
+      max-width: 420px;
+      border: 3px solid #ff9800;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      text-align: center;
+      box-shadow: 0 0 30px rgba(255, 152, 0, 0.4);
+      animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.8); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .focused-card-title { font-size: 1.4rem; font-weight: bold; color: #fff; }
+    .focused-card-desc { font-size: 1.2rem; color: #ffeb3b; line-height: 1.4; padding: 15px; background: rgba(255,255,255,0.05); border-radius: 10px; }
+  </style>
+</head>
+<body>
+
+  <!-- ВЫБОР РОЛИ -->
+  <div id="role-selection">
+    <h1>Выберите режим устройства</h1>
+    <button class="btn btn-main" onclick="selectRole('board')">🖥 Главный экран (Поле)</button>
+    <button class="btn btn-player" onclick="selectRole('player')">📱 Экран игрока (Карты)</button>
+  </div>
+
+  <!-- РЕЖИМ 1: ИГРОВОЕ ПОЛЕ -->
+  <div id="board-screen" class="screen">
+    <div id="setup-panel">
+      <h2>Настройка игроков</h2>
+      <br>
+      <div style="margin-bottom: 15px;">
+        <label for="player-count">Количество игроков: </label>
+        <select id="player-count" onchange="generatePlayerInputs()">
+          <option value="2">2 Игрока</option>
+          <option value="3">3 Игрока</option>
+          <option value="4" selected>4 Игрока</option>
+          <option value="5">5 Игроков</option>
+          <option value="6">6 Игроков</option>
+          <option value="7">7 Игроков</option>
+          <option value="8">8 Игроков</option>
+          <option value="9">9 Игроков</option>
+          <option value="10">10 Игроков</option>
+        </select>
+      </div>
+
+      <div id="players-input-list"></div>
+
+      <br>
+      <button class="btn btn-main" onclick="startGame()">▶ Начать игру</button>
+    </div>
+
+    <div id="game-controls">
+      <div class="controls-row">
+        <div>Ход: <span id="current-player-badge" class="player-turn-badge"></span></div>
+        <button class="btn btn-action" id="roll-btn" onclick="rollDice()">🎲 Бросить кубик</button>
+        <div id="dice-result" style="font-weight: bold; font-size: 1rem; color: #ffb74d;"></div>
+        <button class="btn btn-sub" id="stop-move-btn" style="display:none;" onclick="finishMovement()">Закончить ход раньше</button>
+      </div>
+
+      <div class="controls-row" style="border-top: 1px solid #444; padding-top: 8px; justify-content: center; gap: 8px;">
+        <span style="font-size: 0.85rem; color: #aaa;">Управление ходом:</span>
+        <button class="btn btn-player" onclick="nextTurn()">⏭ Смена хода</button>
+      </div>
+    </div>
+
+    <div class="board-grid" id="board-grid"></div>
+    <div id="players-status"></div>
+  </div>
+
+  <!-- 📜 МОДАЛЬНОЕ ОКНО ЗАДАНИЯ ПОЛЯ -->
+  <div id="task-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div id="modal-header" class="modal-title">🎯 Задание</div>
+      <div id="modal-description" class="modal-text">Текст задания</div>
+      <div class="modal-actions">
+        <button class="btn btn-add" onclick="completeTask(true)">✅ Выполнено (+5⚡)</button>
+        <button class="btn btn-sub" onclick="completeTask(false)">❌ Провалено (-5⚡)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- РЕЖИМ 2: ЭКРАН ИГРОКА (КАРТЫ) -->
+  <div id="player-screen" class="screen">
+    <h2>🎴 Ваша колода действий</h2>
+
+    <div class="player-color-picker-box">
+      <span>🎨 Мой цвет:</span>
+      <select id="single-player-color-select" class="player-color-select" onchange="changePlayerScreenBackground(this.value)">
+      </select>
+    </div>
+    
+    <div class="deck-controls">
+      <div>Карты в руке: <strong id="cards-count">0</strong>/3</div>
+      <button class="btn btn-main" id="draw-card-btn" onclick="drawCard()">🎴 Взять карту</button>
+    </div>
+
+    <!-- РУКА ИГРОКА -->
+    <div class="hand" id="player-hand"></div>
+  </div>
+
+  <!-- 🕶️ ЗАТЕМНЕНИЕ ВСЕГО ЭКРАНА И ФОКУСИРОВКА ВЫБРАННОЙ КАРТЫ -->
+  <div id="focus-overlay">
+    <div class="focused-card-modal" id="focused-modal">
+      <div style="font-size:0.8rem; color:#ff9800; font-weight:bold; text-transform:uppercase;" id="focused-card-badge">🎯 ЗАДАНИЕ ДЛЯ ВСЕХ</div>
+      <div class="focused-card-title" id="focused-card-title">Название карты</div>
+      <div class="focused-card-desc" id="focused-card-desc">Описание задания или действия для других игроков.</div>
+      
+      <div style="display:flex; gap:10px; margin-top:10px;">
+        <button class="btn btn-main" style="flex:1;" id="focused-play-btn">▶ Сыграть карту</button>
+        <button class="btn btn-sub" style="flex:1;" onclick="closeCardFocus()">✖ Скрыть (Назад)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const AVAILABLE_COLORS = [
+      { name: "Оранжевый", hex: "#FF5722" },
+      { name: "Синий", hex: "#2196F3" },
+      { name: "Зеленый", hex: "#4CAF50" },
+      { name: "Желтый", hex: "#FFEB3B" },
+      { name: "Фиолетовый", hex: "#9C27B0" },
+      { name: "Бирюзовый", hex: "#00BCD4" },
+      { name: "Розовый", hex: "#E91E63" },
+      { name: "Салатовый", hex: "#8BC34A" },
+      { name: "Янтарный", hex: "#FF9800" },
+      { name: "Серый", hex: "#607D8B" }
+    ];
+
+    const COLS = 10;
+    const ROWS = 9;
+
+    const DISABLED_CELLS = [
+      1, 5, 6, 7, 8, 9, 10,
+      11, 20,
+      21, 25, 26, 29, 30,
+      31, 36, 39, 40,
+      41, 49, 50,
+      51, 60,
+      61, 70,
+      71, 73, 80,
+      81, 82, 83
+    ];
+
+    const ZONES = {
+      green:  [33, 35, 54, 55],
+      white:  [18, 19, 28],
+      brown:  [2, 3, 12, 22, 23, 32, 42],
+      gold:   [13, 14, 46, 75],
+      red:    [58, 67],
+      blue:   [4],
+      gray:   [90]
+    };
+
+    const TASKS = {
+      green: { title: "🌲 Лесное испытание", color: "#81c784", list: ["Изобразите дикого медведя и зарычите!", "Назовите 5 лесных животных без остановок!", "Пройдите круг походкой волка."] },
+      white: { title: "❄️ Снежная загадка", color: "#ffffff", list: ["Замрите в позе 'сосульки'!", "Проведите быстрый хоровод!", "Назовите 3 вещи из снега или льда."] },
+      brown: { title: "🏜 Пустынный вызов", color: "#d7ccc8", list: ["Изобразите пересохший голос и попросите пить.", "Покажите 'танец живота'.", "Запрещено говорить слово 'вода' до следующего хода."] },
+      gold:  { title: "🏰 Городской квест", color: "#ffe082", list: ["Расскажите анекдот.", "Договоритесь с игроком об обмене 5⚡.", "Похвалите каждого игрока за столом."] },
+      red:   { title: "🌋 Огненная лава", color: "#ff8a80", list: ["Пол — это лава! Не касайтесь пола ногами!", "Сделайте 15 приседаний!", "Назовите 5 предметов красного цвета."] }
+    };
+
+    const CARD_DATABASE = [
+      { id: 1, type: "energy", name: "⚡ Легкий перекус", desc: "Сделайте 5 приседаний или отжиманий и получите +5⚡!" },
+      { id: 2, type: "energy", name: "🔋 Малый заряд", desc: "Получите +3⚡ прямо сейчас без условий." },
+      { id: 3, type: "energy", name: "☕ Горячий кофе", desc: "Скажите комплимент соседу слева и получите +5⚡." },
+      { id: 4, type: "task",   name: "🎭 Вызов сопернику", desc: "Выберите игрока: он должен спеть куплет любой песни или потерять 5⚡!" },
+      { id: 5, type: "task",   name: "🧘 Своё испытание", desc: "Быстро произнесите 3 скороговорки! За успех компания дает вам +5⚡." },
+      { id: 6, type: "task",   name: "🤫 Режим тишины", desc: "Заставьте любого игрока молчать до следующего хода. За каждое слово — штраф 2⚡." },
+      { id: 7, type: "task",   name: "🙈 Вслепую", desc: "Игрок на ваш выбор должен закрыть глаза до своего следующего хода!" },
+      { id: 8, type: "attack", name: "💥 Кража энергии", desc: "Выберите любого игрока и заберите у него 3⚡." },
+      { id: 9, type: "attack", name: "🕸 Ловушка", desc: "Следующий игрок, который заговорит с вами, теряет 3⚡." },
+      { id: 10, type: "buff",  name: "🛡 Щит защиты", desc: "Защищает от одной потери энергии при провале задания." },
+      { id: 11, type: "buff",  name: "🎲 Второй шанс", desc: "Перебросьте кубик, если вам не понравился результат хода." }
+    ];
+
+    let players = [];
+    let currentPlayerIndex = 0;
+    let remainingSteps = 0;
+    let playerHand = [];
+
+    function selectRole(role) {
+      document.getElementById('role-selection').style.display = 'none';
+      if (role === 'board') {
+        document.getElementById('board-screen').style.display = 'flex';
+        renderEmptyBoard();
+        generatePlayerInputs();
+      } else if (role === 'player') {
+        document.getElementById('player-screen').style.display = 'flex';
+        setupSinglePlayerColorPicker();
+        initPlayerHand();
+      }
+    }
+
+    /* 🎨 СМЕНА ФОНА И ЭКРАНА ИГРОКА */
+    function setupSinglePlayerColorPicker() {
+      const select = document.getElementById('single-player-color-select');
+      select.innerHTML = '';
+      
+      AVAILABLE_COLORS.forEach(c => {
+        const option = document.createElement('option');
+        option.value = c.hex;
+        option.innerText = c.name;
+        select.appendChild(option);
+      });
+
+      changePlayerScreenBackground(AVAILABLE_COLORS[0].hex);
+    }
+
+    function changePlayerScreenBackground(colorHex) {
+      document.body.style.background = `radial-gradient(circle at top, ${colorHex}88 0%, #0d0d11 75%)`;
+    }
+
+    /* ⚙️ НАСТРОЙКИ ИГРОКОВ */
+    function generatePlayerInputs() {
+      const count = parseInt(document.getElementById('player-count').value);
+      const container = document.getElementById('players-input-list');
+      container.innerHTML = '';
+
+      for (let i = 0; i < count; i++) {
+        const row = document.createElement('div');
+        row.classList.add('player-setup-row');
+
+        const defaultColorHex = AVAILABLE_COLORS[i % AVAILABLE_COLORS.length].hex;
+
+        let colorOptionsHtml = '';
+        AVAILABLE_COLORS.forEach((c) => {
+          const selected = (c.hex === defaultColorHex) ? 'selected' : '';
+          colorOptionsHtml += `<option value="${c.hex}" ${selected}>${c.name}</option>`;
+        });
+
+        row.innerHTML = `
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span class="color-preview" id="preview-${i}" style="background-color: ${defaultColorHex}"></span>
+            <input type="text" id="pname-${i}" value="Игрок ${i + 1}" placeholder="Имя игрока" style="width: 140px;">
+          </div>
+          <div>
+            <select id="pcolor-${i}" onchange="updateColorPreview(${i})">
+              ${colorOptionsHtml}
+            </select>
+          </div>
+        `;
+        container.appendChild(row);
+      }
+    }
+
+    function updateColorPreview(index) {
+      const select = document.getElementById(`pcolor-${index}`);
+      const preview = document.getElementById(`preview-${index}`);
+      preview.style.backgroundColor = select.value;
+    }
+
+    function renderEmptyBoard() {
+      const grid = document.getElementById('board-grid');
+      grid.innerHTML = '';
+
+      for (let i = 1; i <= 90; i++) {
+        const cell = document.createElement('div');
+        cell.classList.add('cell');
+        cell.id = `cell-${i}`;
+        cell.onclick = () => onCellClick(i);
+        
+        if (DISABLED_CELLS.includes(i)) {
+          cell.classList.add('disabled-cell');
+        } else {
+          if (ZONES.green.includes(i)) cell.classList.add('zone-green');
+          else if (ZONES.white.includes(i)) cell.classList.add('zone-white');
+          else if (ZONES.brown.includes(i)) cell.classList.add('zone-brown');
+          else if (ZONES.gold.includes(i)) cell.classList.add('zone-gold');
+          else if (ZONES.red.includes(i)) cell.classList.add('zone-red');
+          else if (ZONES.blue.includes(i)) cell.classList.add('zone-blue');
+          else if (ZONES.gray.includes(i)) cell.classList.add('zone-gray');
+        }
+
+        const num = document.createElement('span');
+        num.classList.add('cell-num');
+        num.innerText = i;
+        cell.appendChild(num);
+
+        const tokensContainer = document.createElement('div');
+        tokensContainer.classList.add('tokens-container');
+        tokensContainer.id = `tokens-${i}`;
+        cell.appendChild(tokensContainer);
+
+        grid.appendChild(cell);
+      }
+    }
+
+    function startGame() {
+      const count = parseInt(document.getElementById('player-count').value);
+      players = [];
+      const selectedColors = new Set();
+
+      for (let i = 0; i < count; i++) {
+        const nameInput = document.getElementById(`pname-${i}`).value.trim() || `Игрок ${i + 1}`;
+        const colorSelect = document.getElementById(`pcolor-${i}`).value;
+
+        if (selectedColors.has(colorSelect)) {
+          alert(`⚠️ Цвет у нескольких игроков совпадает! Пожалуйста, выберите разные цвета.`);
+          return;
+        }
+        selectedColors.add(colorSelect);
+
+        players.push({
+          id: i + 1,
+          name: nameInput,
+          color: colorSelect,
+          position: 72,
+          energy: 0
+        });
+      }
+
+      document.getElementById('setup-panel').style.display = 'none';
+      document.getElementById('game-controls').style.display = 'flex';
+
+      updateBoardTokens();
+      updateStatusPanel();
+      updateCurrentPlayerUI();
+    }
+
+    function updateBoardTokens() {
+      for (let i = 1; i <= 90; i++) {
+        const container = document.getElementById(`tokens-${i}`);
+        if (container) container.innerHTML = '';
+      }
+
+      players.forEach(p => {
+        const container = document.getElementById(`tokens-${p.position}`);
+        if (container) {
+          const token = document.createElement('div');
+          token.classList.add('token');
+          token.style.backgroundColor = p.color;
+          token.title = `${p.name} (${p.energy}⚡)`;
+          container.appendChild(token);
+        }
+      });
+    }
+
+    function updateStatusPanel() {
+      const statusContainer = document.getElementById('players-status');
+      statusContainer.innerHTML = '';
+
+      players.forEach((p, index) => {
+        const card = document.createElement('div');
+        card.classList.add('player-card');
+        card.style.borderColor = p.color;
+        
+        if (index === currentPlayerIndex) {
+          card.style.backgroundColor = 'rgba(60, 60, 60, 0.9)';
+        }
+
+        card.innerHTML = `
+          <div class="player-info-row">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <div class="token" style="background-color: ${p.color}"></div>
+              <strong>${p.name}</strong>
+            </div>
+            <div style="font-size: 0.95rem; font-weight: bold; color: #ffb74d;">⚡ ${p.energy}/100</div>
+          </div>
+          <div class="player-info-row" style="border-top: 1px dashed #555; padding-top: 4px; font-size: 0.75rem;">
+            <span>Клетка: ${p.position}</span>
+            <div class="energy-controls">
+              <button class="btn btn-add" onclick="changeEnergy(${p.id}, 5)">+5</button>
+              <button class="btn btn-sub" onclick="changeEnergy(${p.id}, -5)">-5</button>
+            </div>
+          </div>
+        `;
+        statusContainer.appendChild(card);
+      });
+    }
+
+    function updateCurrentPlayerUI() {
+      const p = players[currentPlayerIndex];
+      const badge = document.getElementById('current-player-badge');
+      badge.innerHTML = `<div class="token" style="background-color: ${p.color}"></div> ${p.name}`;
+      updateStatusPanel();
+    }
+
+    function rollDice() {
+      if (remainingSteps > 0) return;
+
+      const roll = Math.floor(Math.random() * 6) + 1;
+      remainingSteps = roll;
+
+      document.getElementById('dice-result').innerText = `Выпало: ${roll}. Осталось шагов: ${remainingSteps}`;
+      document.getElementById('roll-btn').disabled = true;
+      document.getElementById('stop-move-btn').style.display = 'inline-block';
+
+      highlightFreeNeighbors();
+    }
+
+    function getNeighbors(cellId) {
+      const neighbors = [];
+      const index = cellId - 1;
+      const row = Math.floor(index / COLS);
+      const col = index % COLS;
+
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+
+          const nr = row + dr;
+          const nc = col + dc;
+
+          if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+            const neighborId = nr * COLS + nc + 1;
+            if (!DISABLED_CELLS.includes(neighborId)) {
+              neighbors.push(neighborId);
+            }
+          }
+        }
+      }
+      return neighbors;
+    }
+
+    function highlightFreeNeighbors() {
+      clearHighlights();
+
+      if (remainingSteps <= 0) {
+        finishMovement();
+        return;
+      }
+
+      const player = players[currentPlayerIndex];
+      const neighbors = getNeighbors(player.position);
+
+      neighbors.forEach(nodeId => {
+        const cell = document.getElementById(`cell-${nodeId}`);
+        if (cell) cell.classList.add('selectable');
+      });
+    }
+
+    function clearHighlights() {
+      document.querySelectorAll('.cell.selectable').forEach(c => c.classList.remove('selectable'));
+    }
+
+    function onCellClick(targetCellId) {
+      if (remainingSteps <= 0 || DISABLED_CELLS.includes(targetCellId)) return;
+
+      const player = players[currentPlayerIndex];
+      const validNeighbors = getNeighbors(player.position);
+
+      if (validNeighbors.includes(targetCellId)) {
+        player.position = targetCellId;
+        remainingSteps--;
+
+        if (player.position === 4) {
+          const destination = confirm("🌀 Вы встали на телепорт (Клетка 4)!\n\nНажмите OK, чтобы телепортироваться на 62, или Отмена, чтобы на 72.") ? 62 : 72;
+          player.position = destination;
+          remainingSteps = 0;
+          alert(`✨ Телепортация на клетку ${destination}!`);
+        }
+
+        updateBoardTokens();
+        updateStatusPanel();
+
+        if (remainingSteps > 0) {
+          document.getElementById('dice-result').innerText = `Осталось шагов: ${remainingSteps}`;
+          highlightFreeNeighbors();
+        } else {
+          finishMovement();
+        }
+      }
+    }
+
+    function finishMovement() {
+      remainingSteps = 0;
+      clearHighlights();
+      const player = players[currentPlayerIndex];
+      document.getElementById('dice-result').innerText = `Прибыл на клетку ${player.position}!`;
+      document.getElementById('roll-btn').disabled = false;
+      document.getElementById('stop-move-btn').style.display = 'none';
+
+      if (player.position === 90) {
+        handleCell90(player);
+      } else {
+        triggerZoneTask(player.position);
+      }
+    }
+
+    function handleCell90(player) {
+      if (player.energy < 50) {
+        player.energy = 0;
+        alert(`💀 Вы встали на Серое испытание (Клетка 90) имея менее 50⚡!\n\nВаша энергия сгорает до 0⚡!`);
+        updateStatusPanel();
+      } else {
+        const win = Math.random() < 0.5;
+        if (win) {
+          player.energy += 35;
+          alert(`🎰 ВЫЗОВ СЕРОЙ КЛЕТКИ ПОБЕЖДЕН (50/50)!\n\nВы получаете +35⚡!`);
+        } else {
+          alert(`❌ ВЫЗОВ СЕРОЙ КЛЕТКИ ПРОВАЛЕН (50/50)!\n\nВы ничего не получаете.`);
+        }
+        updateStatusPanel();
+        checkWinner(player);
+      }
+    }
+
+    function triggerZoneTask(cellId) {
+      let zoneKey = null;
+
+      for (const [key, cells] of Object.entries(ZONES)) {
+        if (cells.includes(cellId) && key !== 'blue' && key !== 'gray') {
+          zoneKey = key;
+          break;
+        }
+      }
+
+      if (zoneKey && TASKS[zoneKey]) {
+        const taskData = TASKS[zoneKey];
+        const randomTask = taskData.list[Math.floor(Math.random() * taskData.list.length)];
+
+        document.getElementById('modal-header').innerText = taskData.title;
+        document.getElementById('modal-header').style.color = taskData.color;
+        document.getElementById('modal-description').innerText = randomTask;
+
+        document.getElementById('task-modal').style.display = 'flex';
+      }
+    }
+
+    function completeTask(success) {
+      const player = players[currentPlayerIndex];
+      if (success) {
+        player.energy += 5;
+      } else {
+        player.energy = Math.max(0, player.energy - 5);
+      }
+      document.getElementById('task-modal').style.display = 'none';
+      updateStatusPanel();
+      checkWinner(player);
+    }
+
+    function changeEnergy(playerId, amount) {
+      const player = players.find(p => p.id === playerId);
+      if (player) {
+        player.energy = Math.max(0, player.energy + amount);
+        updateStatusPanel();
+        checkWinner(player);
+      }
+    }
+
+    function checkWinner(player) {
+      if (player.energy >= 100) {
+        alert(`🎉 Игрок ${player.name} набрал 100 энергии и победил!`);
+      }
+    }
+
+    function nextTurn() {
+      currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+      remainingSteps = 0;
+      document.getElementById('dice-result').innerText = '';
+      document.getElementById('roll-btn').disabled = false;
+      document.getElementById('stop-move-btn').style.display = 'none';
+      clearHighlights();
+      updateCurrentPlayerUI();
+    }
+
+    /* 🎴 ЛОГИКА КАРТ И ВЫДЕПЕНИЯ / ЗАТЕМНЕНИЯ ЭКРАНА */
+    function initPlayerHand() {
+      playerHand = [getRandomCard(), getRandomCard()];
+      renderPlayerHand();
+    }
+
+    function getRandomCard() {
+      const randomIndex = Math.floor(Math.random() * CARD_DATABASE.length);
+      return { ...CARD_DATABASE[randomIndex], instanceId: Date.now() + Math.random() };
+    }
+
+    function drawCard() {
+      if (playerHand.length >= 3) {
+        alert("У вас в руке уже максимальное количество карт (3 шт.)! Сыграйте карту, чтобы взять новую.");
+        return;
+      }
+      playerHand.push(getRandomCard());
+      renderPlayerHand();
+    }
+
+    /* 👁️ ОТКРЫТЬ КАРТУ НА ВЕСЬ ЭКРАН С ЗАТЕМНЕНИЕМ ДРУГИХ */
+    function focusCard(instanceId) {
+      const card = playerHand.find(c => c.instanceId === instanceId);
+      if (!card) return;
+
+      document.getElementById('focused-card-title').innerText = card.name;
+      document.getElementById('focused-card-desc').innerText = card.desc;
+
+      const badge = document.getElementById('focused-card-badge');
+      if (card.type === 'attack') badge.innerText = '⚡ АТАКА / ПАКОСТЬ';
+      else if (card.type === 'task') badge.innerText = '🎭 ЗАДАНИЕ ДЛЯ СОПЕРНИКА';
+      else if (card.type === 'buff') badge.innerText = '🛡️ УСИЛЕНИЕ / ЗАЩИТА';
+      else badge.innerText = '🔋 ЭНЕРГИЯ';
+
+      const playBtn = document.getElementById('focused-play-btn');
+      playBtn.onclick = () => {
+        playCard(card.instanceId);
+        closeCardFocus();
+      };
+
+      document.getElementById('focus-overlay').style.display = 'flex';
+    }
+
+    function closeCardFocus() {
+      document.getElementById('focus-overlay').style.display = 'none';
+    }
+
+    function playCard(instanceId) {
+      playerHand = playerHand.filter(c => c.instanceId !== instanceId);
+      renderPlayerHand();
+    }
+
+    function renderPlayerHand() {
+      const handContainer = document.getElementById('player-hand');
+      const cardsCountEl = document.getElementById('cards-count');
+      const drawBtn = document.getElementById('draw-card-btn');
+
+      cardsCountEl.innerText = playerHand.length;
+      drawBtn.disabled = playerHand.length >= 3;
+
+      handContainer.innerHTML = '';
+
+      if (playerHand.length === 0) {
+        handContainer.innerHTML = `<div style="color: #777; margin-top: 40px; width:100%; text-align:center;">Рука пуста. Нажмите «Взять карту»!</div>`;
+        return;
+      }
+
+      playerHand.forEach(card => {
+        const cardEl = document.createElement('div');
+        cardEl.classList.add('card', `type-${card.type}`);
+
+        let badgeText = "Энергия";
+        if (card.type === 'attack') badgeText = "Атака / Пакость";
+        if (card.type === 'buff') badgeText = "Усиление / Защита";
+        if (card.type === 'task') badgeText = "🎯 Задание / Вызов";
+
+        cardEl.innerHTML = `
+          <div class="card-header">
+            <span class="card-title">${card.name}</span>
+            <span class="card-badge">${badgeText}</span>
+          </div>
+          <div class="card-desc">${card.desc}</div>
+          <div class="card-footer">
+            <button class="btn btn-action" style="width: 100%;" onclick="focusCard(${card.instanceId})">👁 Показать карту (Затемнить экран)</button>
+          </div>
+        `;
+        handContainer.appendChild(cardEl);
+      });
+    }
+  </script>
+</body>
+</html>
